@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vie nuove</title>
+<meta name="theme-color" content="#f7f5f0">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Vie nuove">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="claude:search" content="Webapp per camminare che registra col GPS le vie percorse e le mostra su una mappa disegnata a mano: le vie già percorse sono a inchiostro, quelle mai fatte restano a matita sotto una nebbia leggera, come la minimappa di un videogioco. Propone giri da 1, 2 o 3 km con vie nuove, importa tracce GPX e ha una demo con le strade del centro di Bologna.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calmo, leggero, da taccuino di passeggiate; poche parole.
+   IDEA: un taccuino di schizzi dove ogni via camminata viene ripassata a penna.
+   PICTURE: la mappa stessa, a tutto schermo: matita sotto la nebbia, inchiostro e acquerello dove sei stato.
+   COLOUR and TYPE: carta bianca calda, inchiostro blu notte, acquerello azzurro, un solo accento corallo; Caveat a mano + Nunito.
+   LAYOUT: mappa piena in alto, foglio in basso con progresso e un'azione principale; su desktop foglio centrato. */
+:root{color-scheme:light dark;
+--paper:light-dark(#f7f5f0,#171c28);--ink:light-dark(#1f2a44,#ece6d8);--pencil:light-dark(#5b6478,#9aa3b5);
+--wash:light-dark(#6fa8c7,#3f7fa3);--acc:light-dark(#e2654a,#f08a6c);--soft:light-dark(#5f6677,#aab1c0);--sheet:light-dark(#fffefb,#1f2533)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100dvh}
+.hand{font-family:Caveat,cursive}
+#map{position:relative;flex:1;min-height:240px}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+.top{text-shadow:0 0 6px var(--paper),0 0 3px var(--paper),0 0 2px var(--paper);position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.top h1{margin:0;font:700 34px/1 Caveat,cursive;letter-spacing:.3px}
+.top h1 small{display:block;font:600 13px/1.4 Nunito,sans-serif;color:var(--soft);letter-spacing:0}
+.pct{text-align:right;font:700 36px/1 Caveat,cursive;color:var(--ink)}
+.pct small{display:block;font:600 13px/1.3 Nunito,sans-serif;color:var(--soft)}
+.zoom{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 84px);display:flex;flex-direction:column;gap:8px}
+.sheet{background:var(--sheet);border-top:2px solid var(--ink);border-radius:26px 30px 0 0/14px 18px 0 0;padding:14px max(18px,env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgb(0 0 0/.06)}
+.in{max-width:560px;margin:0 auto;display:grid;gap:10px}
+.sum{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap;font-size:14px;color:var(--soft)}
+.sum b{color:var(--ink);font-weight:700}
+.bar{height:16px;border:2px solid var(--ink);border-radius:255px 15px 225px 15px/15px 225px 15px 255px;overflow:hidden;padding:2px}
+.bar i{display:block;height:100%;width:0;border-radius:8px 3px 9px 2px;background:repeating-linear-gradient(-55deg,var(--wash) 0 5px,transparent 5px 8px);transition:width .6s}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lab{font:700 22px/1.1 Caveat,cursive;margin-bottom:8px}
+.chips button{flex:1}.nw{flex-wrap:nowrap}
+button{font:700 20px/1 Caveat,cursive;color:var(--ink);background:var(--sheet);border:2px solid var(--ink);min-height:44px;padding:6px 14px;cursor:pointer;
+border-radius:255px 15px 225px 15px/15px 225px 15px 255px;transition:transform .15s}
+button:active{transform:scale(.96)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.primary{background:var(--ink);color:var(--sheet)}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff;padding-inline:20px}
+button.link{border:0;background:none;color:var(--soft);font:600 14px/1 Nunito,sans-serif;padding:6px 6px;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+button[aria-pressed=true]{background:var(--wash);border-color:var(--wash);color:#fff}
+.zoom button{width:44px;height:44px;padding:0;font-size:26px;background:var(--paper)}
+.plan{font-size:14px;flex:1;line-height:1.35}
+.plan b{font:700 22px/1 Caveat,cursive}
+.note{margin:0;font-size:13px;color:var(--soft);line-height:1.4}
+.toast{position:absolute;left:50%;bottom:16px;transform:translate(-50%,20px);opacity:0;transition:.35s;width:min(92%,420px);background:var(--sheet);border:2px solid var(--ink);
+border-radius:225px 15px 255px 15px/15px 255px 15px 225px;padding:10px 14px;display:flex;align-items:center;gap:10px;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast p{margin:0;flex:1;font-size:15px;line-height:1.35}
+.toast p b{font:700 21px/1.1 Caveat,cursive;display:block}
+.toast button{font-size:18px;padding:4px 12px}
+.toast .x{border:0;font:600 22px/1 Nunito,sans-serif;padding:0;width:44px}
+[hidden]{display:none!important}
+.card{display:grid;gap:10px}.card h2{margin:0;font:700 26px/1.1 Caveat,cursive}.card p{margin:0;font-size:15px;color:var(--soft)}
+.live{font-size:15px;flex:1 1 100%}.live b{font:700 24px/1 Caveat,cursive;display:block}
+details.more summary{cursor:pointer;color:var(--soft);font:600 14px/1 Nunito,sans-serif;min-height:44px;display:flex;align-items:center;list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more .row{padding-bottom:4px}details.more button{font-size:18px}
+.warn{margin:0;font-size:13px;line-height:1.4;padding:8px 10px;border:1.5px dashed var(--acc);border-radius:12px 4px 14px 5px;color:var(--ink)}
+#dark{position:fixed;inset:0;background:#000;color:#555;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:600 15px/1.4 Nunito,sans-serif;text-align:center;padding:20px}
+#dark b{font:700 44px/1 Caveat,cursive;color:#777}
+.status{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);font:600 13px/1 Nunito,sans-serif;background:var(--sheet);border:1.5px solid var(--ink);border-radius:20px 8px 22px 6px;padding:7px 12px;white-space:nowrap}
+@media(min-width:900px){.sheet{border-radius:22px;margin:0 auto 18px;width:600px;border:2px solid var(--ink)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="map">
+  <canvas id="cv" aria-label="Mappa disegnata a mano del centro di Bologna con le vie percorse"></canvas>
+  <div class="top">
+    <h1>Vie nuove<small id="zname">La tua zona</small></h1>
+    <div class="pct" id="pctw"><span id="pct">0%</span><small>esplorato</small></div>
+  </div>
+  <div class="zoom" id="zoom"><button id="zin" aria-label="Avvicina">+</button><button id="zout" aria-label="Allontana">&minus;</button></div>
+  <div class="status" id="status" hidden></div>
+  <div class="toast" id="toast" role="status"><p id="tmsg"></p><button id="tact" hidden></button><button class="x" id="tx" aria-label="Chiudi">&times;</button></div>
+</div>
+<section class="sheet">
+ <div class="in">
+  <div class="card" id="intro">
+   <h2>Per iniziare</h2>
+   <p>Scarico da OpenStreetMap le strade nel raggio di circa 1 km da dove sei. Poi, quando cammini, la mappa si colora.</p>
+   <div class="row"><button class="go" id="load">Carica la mia zona</button><button id="demo">Prova la demo</button></div>
+  </div>
+  <div id="main" hidden>
+   <div class="in">
+    <div class="sum"><span><b id="km">0</b> km su <span id="kmt">0</span></span><span><b id="vie">0</b> <span id="vlab">vie completate</span> su <span id="viet">0</span></span></div>
+    <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+    <div class="row nw" id="recA"><button class="go" id="rec">Inizia camminata</button><span class="note" id="recnote">Schermo acceso mentre cammini</span></div>
+    <div class="row" id="recB" hidden><span class="live" id="live"></span><button id="darkb">Schermo scuro</button><button class="primary" id="stop">Fine</button></div>
+    <div id="pA"><div class="lab">Proponimi un giro con vie nuove</div>
+     <div class="row chips"><button data-km="1">1 km</button><button data-km="2" class="primary">2 km</button><button data-km="3">3 km</button></div></div>
+    <div class="row nw" id="pB" hidden><span class="plan" id="ptxt"></span><button class="go" id="go">Parti</button><button id="cancel">Annulla</button></div>
+    <p class="warn" id="warn"></p>
+    <details class="more"><summary>Altro</summary>
+     <div class="row"><button id="imp">Importa GPX</button><button id="exp">Esporta GPX</button><button id="here">Ricarica zona qui</button><button id="fast" aria-pressed="false">Simula veloce</button><button id="swap">Demo</button></div>
+     <div class="row"><button class="link" id="reset">Ricomincia demo</button><button class="link" id="wipe">Cancella tutte le camminate</button></div>
+    </details>
+   </div>
+  </div>
+ </div>
+ <input type="file" id="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple hidden>
+</section>
+<div id="dark" hidden><b id="dtime">0:00</b><span id="ddist"></span><span>Tocca due volte per tornare alla mappa</span></div>
