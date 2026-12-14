@@ -5,7 +5,7 @@ const fmt=m=>(m/1000).toLocaleString('it-IT',{minimumFractionDigits:1,maximumFra
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(_){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(_){return false}},del(k){try{localStorage.removeItem(k)}catch(_){}}};
 const DEMO=JSON.parse($('demo-data').textContent);
 const HABIT=['Via Ugo Bassi','Via Francesco Rizzoli','Strada Maggiore'];
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
 const hav=(a,b,c,d)=>{const R=6371000,r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)/2*r),y=(c-a)*r;return Math.hypot(x,y)*R};
 
 /* ---------- geometry ---------- */
@@ -27,10 +27,13 @@ function simp(pts,eps){if(pts.length<3)return pts;const a=pts[0],b=pts[pts.lengt
 
 /* ---------- OpenStreetMap ---------- */
 async function fetchZone(lat,lon,R=1000){
-  const q=`[out:json][timeout:40];way(around:${R},${lat},${lon})[highway~"^(primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|footway|path|steps|service|track|cycleway)$"];out body;>;out skel qt;`;
+  const q=`[out:json][timeout:25];way(around:${R},${lat},${lon})[highway~"^(primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|footway|path|steps|service|track|cycleway)$"];out body;>;out skel qt;`;
   let last;
-  for(const url of OVERPASS){try{const r=await fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
-    if(!r.ok)throw new Error('HTTP '+r.status);return parseOSM(await r.json(),lat,lon)}catch(e){last=e}}
+  for(const url of OVERPASS){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),30000);
+    try{status('Scarico le strade da OpenStreetMap… ('+new URL(url).host+')');
+      const r=await fetch(url+'?data='+encodeURIComponent(q),{signal:ac.signal});clearTimeout(tm);
+      if(!r.ok)throw new Error(new URL(url).host+': HTTP '+r.status);const j=await r.json();if(!j.elements)throw new Error(new URL(url).host+': risposta vuota');return parseOSM(j,lat,lon)}
+    catch(e){clearTimeout(tm);last=e.name==='AbortError'?new Error(new URL(url).host+': troppo lento'):e}}
   throw last;
 }
 function parseOSM(j,lat0,lon0){
@@ -215,7 +218,7 @@ async function loadZone(){status('Cerco la tua posizione…');let pos;
   try{const area=await fetchZone(la,lo);status();if(!area.edges.length){toast('<b>Nessuna strada trovata</b>Qui OpenStreetMap non ha vie pedonali.');return}
     if(!LS.set('vn-area',area))toast('<b>Zona caricata</b>Non sono riuscito a salvarla: al prossimo avvio andrà riscaricata.');
     me=null;init(area,'gps');me=A.proj(la,lo);meAcc=pos.coords.accuracy;fit();req()}
-  catch(e){status();toast('<b>Download non riuscito</b>Il servizio di OpenStreetMap non risponde. Riprova tra poco.','Riprova',loadZone,true)}}
+  catch(e){status();toast('<b>Download non riuscito</b>I server di OpenStreetMap non rispondono. Riprova tra poco.<br><small>'+esc(e&&e.message||e)+'</small>','Riprova',loadZone,true)}}
 let wl=null;
 async function lock(){try{if(navigator.wakeLock&&rec&&document.visibilityState==='visible')wl=await navigator.wakeLock.request('screen')}catch(_){}}
 function startRec(){if(!navigator.geolocation){geoErr(new Error('nogeo'));return}
